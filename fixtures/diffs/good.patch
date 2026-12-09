@@ -4,12 +4,12 @@ index 638dd84..831045a 100644
 +++ b/calc.py
 @@ -4,3 +4,8 @@
  def add(a, b):
-     """Soma dois números."""
+     """Adds two numbers."""
      return a + b
 +
 +
 +def multiply(a, b):
-+    """Multiplica dois números."""
++    """Multiplies two numbers."""
 +    return a * b
 diff --git a/test_calc.py b/test_calc.py
 index 78312e6..3200729 100644

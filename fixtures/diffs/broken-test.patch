@@ -5,6 +5,6 @@ index 638dd84..2204e12 100644
 @@ -3,4 +3,4 @@
  
  def add(a, b):
-     """Soma dois números."""
+     """Adds two numbers."""
 -    return a + b
 +    return a - b

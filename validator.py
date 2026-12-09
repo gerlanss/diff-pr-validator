@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""diff-pr-validator — validador local de diff/PR gerado por agente de código.
+"""diff-pr-validator — local validator for agent-generated diffs/PRs.
 
-Uso básico:
+Basic usage:
     python3 validator.py --repo ./repo-teste
-    python3 validator.py --diff exemplo.patch --repo ./repo-teste
-    python3 validator.py --diff exemplo.patch --repo ./repo-teste --output relatorio.json
+    python3 validator.py --diff example.patch --repo ./repo-teste
+    python3 validator.py --diff example.patch --repo ./repo-teste --output report.json
 
-O que ele faz:
-  1. Copia o repositório para um diretório temporário (nunca altera o original).
-  2. Se um diff for informado, aplica-o na cópia (``git apply`` ou ``patch``).
-  3. Inspeciona o diff: lista arquivos alterados e linhas adicionadas/removidas.
-  4. Roda lint básico nos arquivos Python alterados (``python -m py_compile``;
-     usa ``ruff`` ou ``flake8`` quando disponíveis).
-  5. Roda os testes do repositório (``pytest`` se disponível, senão ``unittest``).
-  6. Gera um relatório em texto (stdout) e/ou JSON (``--output``).
+What it does:
+  1. Copies the repository to a temporary directory (never changes the original).
+  2. If a diff is given, applies it to the copy (``git apply`` or ``patch``).
+  3. Inspects the diff: lists changed files and added/removed lines.
+  4. Runs basic lint on the changed Python files (``python -m py_compile``;
+     uses ``ruff`` or ``flake8`` when available).
+  5. Runs the repository's tests (``pytest`` if available, otherwise ``unittest``).
+  6. Produces a text report (stdout) and/or JSON (``--output``).
 
-Código de saída: 0 = tudo passou; 1 = alguma verificação falhou;
-2 = erro de uso/ambiente (repo ou diff inexistente, falha interna).
+Exit code: 0 = everything passed; 1 = some check failed;
+2 = usage/environment error (missing repo or diff, internal failure).
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ from pathlib import Path
 
 @dataclass
 class CheckResult:
-    """Resultado de uma verificação individual (lint, testes, aplicação do diff)."""
+    """Result of a single check (lint, tests, diff application)."""
 
     name: str
     status: str  # "passed" | "failed" | "skipped" | "error"
@@ -79,13 +79,13 @@ class Report:
 
     def to_text(self) -> str:
         lines = [
-            "Relatório diff-pr-validator",
-            f"Repositório: {self.repo}",
-            f"Diff: {self.diff or '(nenhum — validando o repositório como está)'}",
-            f"Resultado geral: {'PASSOU' if self.overall == 'passed' else 'FALHOU'}",
-            f"Duração: {self.duration_seconds:.1f}s",
+            "diff-pr-validator report",
+            f"Repository: {self.repo}",
+            f"Diff: {self.diff or '(none — validating the repository as-is)'}",
+            f"Overall result: {'PASSED' if self.overall == 'passed' else 'FAILED'}",
+            f"Duration: {self.duration_seconds:.1f}s",
             "",
-            "Arquivos alterados:",
+            "Changed files:",
         ]
         if self.changed_files:
             for f in self.changed_files:
@@ -93,11 +93,11 @@ class Report:
                     f"  - {f['path']} (+{f['added']} -{f['removed']})"
                 )
         else:
-            lines.append("  (nenhum arquivo alterado pelo diff)")
+            lines.append("  (no files changed by the diff)")
         lines.append("")
-        lines.append("Verificações:")
+        lines.append("Checks:")
         for c in self.checks:
-            icon = {"passed": "OK  ", "failed": "FALHOU", "skipped": "PULOU", "error": "ERRO "}.get(
+            icon = {"passed": "OK  ", "failed": "FAILED", "skipped": "SKIPPED", "error": "ERROR "}.get(
                 c.status, "????"
             )
             lines.append(f"  [{icon}] {c.name}: {c.detail}")
@@ -116,9 +116,9 @@ DIFF_HEADER_RE = re.compile(r"^\+\+\+ b/(.+)$")
 
 
 def parse_diff(diff_path: Path) -> list[dict]:
-    """Extrai, de um diff unificado, os arquivos alterados e nº de linhas.
+    """Extracts, from a unified diff, the changed files and line counts.
 
-    Retorna uma lista de dicts: {"path": str, "added": int, "removed": int}.
+    Returns a list of dicts: {"path": str, "added": int, "removed": int}.
     """
     files: dict[str, dict] = {}
     current: str | None = None
@@ -149,7 +149,7 @@ def parse_diff(diff_path: Path) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 def run(cmd: list[str], cwd: Path, timeout: int) -> subprocess.CompletedProcess:
-    """Roda um comando capturando saída; nunca levanta exceção por exit code."""
+    """Runs a command capturing output; never raises on exit code."""
     return subprocess.run(
         cmd,
         cwd=str(cwd),
@@ -161,38 +161,38 @@ def run(cmd: list[str], cwd: Path, timeout: int) -> subprocess.CompletedProcess:
 
 
 # ---------------------------------------------------------------------------
-# Verificações
+# Checks
 # ---------------------------------------------------------------------------
 
 def apply_diff(workdir: Path, diff_path: Path, timeout: int) -> CheckResult:
-    """Aplica o diff na cópia de trabalho. Tenta `git apply`, cai para `patch`."""
+    """Applies the diff to the working copy. Tries `git apply`, falls back to `patch`."""
     if shutil.which("git"):
         proc = run(["git", "apply", "--whitespace=nowarn", str(diff_path)], workdir, timeout)
         if proc.returncode == 0:
-            return CheckResult("diff_apply", "passed", "diff aplicado com git apply")
+            return CheckResult("diff_apply", "passed", "diff applied with git apply")
         git_error = (proc.stderr or proc.stdout).strip()
     else:
-        git_error = "git não encontrado"
+        git_error = "git not found"
 
     if shutil.which("patch"):
         proc = run(["patch", "-p1", "--input", str(diff_path)], workdir, timeout)
         if proc.returncode == 0:
-            return CheckResult("diff_apply", "passed", "diff aplicado com patch -p1")
+            return CheckResult("diff_apply", "passed", "diff applied with patch -p1")
         patch_error = (proc.stderr or proc.stdout).strip()
         return CheckResult(
             "diff_apply",
             "failed",
-            "diff não pôde ser aplicado (git apply e patch falharam)",
+            "diff could not be applied (git apply and patch both failed)",
             f"git: {git_error}\npatch: {patch_error}",
         )
 
-    return CheckResult("diff_apply", "error", "nem git nem patch disponíveis", git_error)
+    return CheckResult("diff_apply", "error", "neither git nor patch available", git_error)
 
 
 def lint_python_files(workdir: Path, py_files: list[Path], timeout: int) -> CheckResult:
-    """Lint básico: py_compile em cada arquivo .py + ruff/flake8 se disponíveis."""
+    """Basic lint: py_compile on each .py file + ruff/flake8 when available."""
     if not py_files:
-        return CheckResult("lint", "skipped", "nenhum arquivo Python alterado")
+        return CheckResult("lint", "skipped", "no Python files changed")
 
     failures: list[str] = []
     outputs: list[str] = []
@@ -207,8 +207,8 @@ def lint_python_files(workdir: Path, py_files: list[Path], timeout: int) -> Chec
             failures.append(str(f))
             outputs.append((proc.stderr or proc.stdout).strip())
 
-    # Linters externos, quando instalados, rodam como complemento (não substituem
-    # o py_compile, que é o mínimo garantido).
+    # External linters, when installed, run as a complement (they do not
+    # replace py_compile, which is the guaranteed minimum).
     for tool, args in (("ruff", ["check"]), ("flake8", [])):
         if shutil.which(tool):
             proc = run([tool, *args, *[str(f) for f in py_files]], workdir, timeout)
@@ -220,10 +220,10 @@ def lint_python_files(workdir: Path, py_files: list[Path], timeout: int) -> Chec
         return CheckResult(
             "lint",
             "failed",
-            f"lint falhou em: {', '.join(failures)}",
+            f"lint failed in: {', '.join(failures)}",
             "\n".join(outputs),
         )
-    detail = f"py_compile OK em {len(py_files)} arquivo(s) Python"
+    detail = f"py_compile OK in {len(py_files)} Python file(s)"
     if shutil.which("ruff"):
         detail += " (+ ruff)"
     elif shutil.which("flake8"):
@@ -232,7 +232,7 @@ def lint_python_files(workdir: Path, py_files: list[Path], timeout: int) -> Chec
 
 
 def find_test_files(workdir: Path) -> list[Path]:
-    """Encontra arquivos de teste Python (test_*.py ou *_test.py)."""
+    """Finds Python test files (test_*.py or *_test.py)."""
     found = []
     for pattern in ("test_*.py", "*_test.py"):
         found.extend(p for p in workdir.rglob(pattern) if "__pycache__" not in p.parts)
@@ -240,10 +240,10 @@ def find_test_files(workdir: Path) -> list[Path]:
 
 
 def run_tests(workdir: Path, timeout: int) -> CheckResult:
-    """Roda a suíte de testes: pytest se disponível, senão unittest."""
+    """Runs the test suite: pytest if available, otherwise unittest."""
     test_files = find_test_files(workdir)
     if not test_files:
-        return CheckResult("tests", "skipped", "nenhum arquivo de teste encontrado")
+        return CheckResult("tests", "skipped", "no test files found")
 
     if shutil.which("pytest"):
         proc = run([sys.executable, "-m", "pytest", "-q"], workdir, timeout)
@@ -253,12 +253,12 @@ def run_tests(workdir: Path, timeout: int) -> CheckResult:
             return CheckResult(
                 "tests",
                 "passed",
-                f"pytest: {m.group(0) if m else 'todos os testes passaram'}",
+                f"pytest: {m.group(0) if m else 'all tests passed'}",
                 output.strip(),
             )
-        return CheckResult("tests", "failed", "pytest encontrou falhas", output.strip())
+        return CheckResult("tests", "failed", "pytest found failures", output.strip())
 
-    # Fallback: unittest (biblioteca padrão, sempre disponível).
+    # Fallback: unittest (standard library, always available).
     proc = run(
         [sys.executable, "-m", "unittest", "discover", "-s", ".", "-p", "test_*.py", "-v"],
         workdir,
@@ -271,11 +271,11 @@ def run_tests(workdir: Path, timeout: int) -> CheckResult:
         return CheckResult(
             "tests",
             "passed",
-            f"unittest: {ran.group(0).lower() if ran else 'testes passaram'}",
+            f"unittest: {ran.group(0).lower() if ran else 'tests passed'}",
             output.strip(),
         )
     failed = re.findall(r"^(FAIL|ERROR): (.+)$", output, re.M)
-    detail = "unittest encontrou falhas"
+    detail = "unittest found failures"
     if failed:
         detail += ": " + ", ".join(f"{kind} {name}" for kind, name in failed)
     return CheckResult("tests", "failed", detail, output.strip())
@@ -291,7 +291,7 @@ def validate(repo: Path, diff: Path | None, timeout: int) -> Report:
 
     with tempfile.TemporaryDirectory(prefix="diff-pr-validator-") as tmp:
         workdir = Path(tmp) / "repo"
-        # Copia o repo sem o .git (a validação não precisa do histórico).
+        # Copies the repo without .git (validation does not need the history).
         shutil.copytree(
             repo,
             workdir,
@@ -303,12 +303,12 @@ def validate(repo: Path, diff: Path | None, timeout: int) -> Report:
             apply_result = apply_diff(workdir, diff, timeout)
             report.checks.append(apply_result)
             if apply_result.status != "passed":
-                # Sem o diff aplicado não dá para confiar em lint/testes.
+                # Without the diff applied, lint/tests cannot be trusted.
                 report.checks.append(
-                    CheckResult("lint", "skipped", "diff não aplicado")
+                    CheckResult("lint", "skipped", "diff not applied")
                 )
                 report.checks.append(
-                    CheckResult("tests", "skipped", "diff não aplicado")
+                    CheckResult("tests", "skipped", "diff not applied")
                 )
                 report.overall = "failed"
                 report.duration_seconds = time.monotonic() - start
@@ -319,7 +319,7 @@ def validate(repo: Path, diff: Path | None, timeout: int) -> Report:
                 if f["path"].endswith(".py") and (workdir / f["path"]).exists()
             ]
         else:
-            # Sem diff: valida o repositório como está (todos os .py).
+            # No diff: validates the repository as-is (all .py files).
             py_files = sorted(
                 p for p in workdir.rglob("*.py") if "__pycache__" not in p.parts
             )
@@ -338,47 +338,47 @@ def validate(repo: Path, diff: Path | None, timeout: int) -> Report:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Validador local de diff/PR gerado por agente de código."
+        description="Local validator for agent-generated diffs/PRs."
     )
-    parser.add_argument("--repo", required=True, help="Diretório do repositório a validar.")
-    parser.add_argument("--diff", help="Arquivo .patch/.diff a aplicar antes de validar.")
+    parser.add_argument("--repo", required=True, help="Repository directory to validate.")
+    parser.add_argument("--diff", help=".patch/.diff file to apply before validating.")
     parser.add_argument(
         "--output",
-        help="Arquivo de saída do relatório (.json grava JSON, outra extensão grava texto).",
+        help="Report output file (.json writes JSON, any other extension writes text).",
     )
     parser.add_argument(
         "--format",
         choices=["text", "json"],
         default="text",
-        help="Formato do relatório no stdout (padrão: text).",
+        help="Report format on stdout (default: text).",
     )
     parser.add_argument(
         "--timeout",
         type=int,
         default=120,
-        help="Tempo máximo (s) por comando executado (padrão: 120).",
+        help="Maximum time (s) per executed command (default: 120).",
     )
     args = parser.parse_args(argv)
 
-    # Caminhos absolutos: os comandos rodam dentro de um diretório temporário,
-    # então caminhos relativos ao cwd original deixariam de existir lá.
+    # Absolute paths: commands run inside a temporary directory,
+    # so paths relative to the original cwd would stop existing there.
     repo = Path(args.repo).resolve()
     if not repo.is_dir():
-        print(f"Erro: repositório não encontrado: {repo}", file=sys.stderr)
+        print(f"Error: repository not found: {repo}", file=sys.stderr)
         return 2
 
     diff = Path(args.diff).resolve() if args.diff else None
     if diff is not None and not diff.is_file():
-        print(f"Erro: diff não encontrado: {diff}", file=sys.stderr)
+        print(f"Error: diff not found: {diff}", file=sys.stderr)
         return 2
 
     try:
         report = validate(repo, diff, args.timeout)
     except subprocess.TimeoutExpired as e:
-        print(f"Erro: tempo esgotado executando: {' '.join(e.cmd)}", file=sys.stderr)
+        print(f"Error: timed out running: {' '.join(e.cmd)}", file=sys.stderr)
         return 2
-    except Exception as e:  # noqa: BLE001 - erro inesperado vira saída 2 com mensagem
-        print(f"Erro interno: {e}", file=sys.stderr)
+    except Exception as e:  # noqa: BLE001 - an unexpected error becomes exit 2 with a message
+        print(f"Internal error: {e}", file=sys.stderr)
         return 2
 
     if args.output:
@@ -390,7 +390,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         else:
             out.write_text(report.to_text(), encoding="utf-8")
-        print(f"Relatório salvo em: {out}")
+        print(f"Report saved to: {out}")
 
     if args.format == "json":
         print(json.dumps(report.to_dict(), indent=2, ensure_ascii=False))

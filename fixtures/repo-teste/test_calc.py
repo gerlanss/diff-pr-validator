@@ -1,4 +1,4 @@
-"""Testes de exemplo do repositório de teste do diff-pr-validator."""
+"""Example tests from the diff-pr-validator test repository."""
 
 import unittest
 

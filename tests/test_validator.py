@@ -1,10 +1,10 @@
-"""Testes automatizados do diff-pr-validator.
+"""Automated diff-pr-validator tests.
 
-Roda o validator.py como subprocesso sobre as fixtures em fixtures/ e
-confere exit code e resultado geral de cada cenário.
+Runs validator.py as a subprocess over the fixtures in fixtures/ and
+checks the exit code and overall result of each scenario.
 
-Para rodar:  python3 -m unittest discover -s tests -v
-             (a partir da raiz do projeto)
+To run:  python3 -m unittest discover -s tests -v
+         (from the project root)
 """
 
 import json
@@ -21,7 +21,7 @@ DIFFS = ROOT / "fixtures" / "diffs"
 
 
 def run_validator(*args):
-    """Roda o validador e devolve (exit_code, stdout)."""
+    """Runs the validator and returns (exit_code, stdout)."""
     proc = subprocess.run(
         [sys.executable, str(VALIDATOR), *args],
         capture_output=True,
@@ -35,7 +35,7 @@ class TestValidator(unittest.TestCase):
     def test_repo_sem_diff_passa(self):
         code, out = run_validator("--repo", str(REPO))
         self.assertEqual(code, 0, out)
-        self.assertIn("Resultado geral: PASSOU", out)
+        self.assertIn("Overall result: PASSED", out)
         self.assertIn("ran 2 test", out)
 
     def test_diff_bom_passa(self):
@@ -43,7 +43,7 @@ class TestValidator(unittest.TestCase):
             "--diff", str(DIFFS / "good.patch"), "--repo", str(REPO)
         )
         self.assertEqual(code, 0, out)
-        self.assertIn("Resultado geral: PASSOU", out)
+        self.assertIn("Overall result: PASSED", out)
         self.assertIn("calc.py (+5 -0)", out)
         self.assertIn("test_calc.py (+7 -1)", out)
         self.assertIn("ran 3 test", out)
@@ -53,7 +53,7 @@ class TestValidator(unittest.TestCase):
             "--diff", str(DIFFS / "broken-test.patch"), "--repo", str(REPO)
         )
         self.assertEqual(code, 1, out)
-        self.assertIn("Resultado geral: FALHOU", out)
+        self.assertIn("Overall result: FAILED", out)
         self.assertIn("FAIL test_add", out)
         self.assertIn("AssertionError: -1 != 5", out)
 
@@ -62,7 +62,7 @@ class TestValidator(unittest.TestCase):
             "--diff", str(DIFFS / "broken-syntax.patch"), "--repo", str(REPO)
         )
         self.assertEqual(code, 1, out)
-        self.assertIn("Resultado geral: FALHOU", out)
+        self.assertIn("Overall result: FAILED", out)
         self.assertIn("SyntaxError", out)
 
     def test_diff_que_nao_aplica_falha(self):
@@ -78,7 +78,7 @@ class TestValidator(unittest.TestCase):
             bad = f.name
         code, out = run_validator("--diff", bad, "--repo", str(REPO))
         self.assertEqual(code, 1, out)
-        self.assertIn("diff não pôde ser aplicado", out)
+        self.assertIn("diff could not be applied", out)
 
     def test_saida_json(self):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:

@@ -1,6 +1,6 @@
-"""Módulo de exemplo do repositório de teste do diff-pr-validator."""
+"""Example module from the diff-pr-validator test repository."""
 
 
 def add(a, b):
-    """Soma dois números."""
+    """Adds two numbers."""
     return a + b
