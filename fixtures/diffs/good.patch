@@ -1,0 +1,36 @@
+diff --git a/calc.py b/calc.py
+index 638dd84..831045a 100644
+--- a/calc.py
++++ b/calc.py
+@@ -4,3 +4,8 @@
+ def add(a, b):
+     """Soma dois números."""
+     return a + b
++
++
++def multiply(a, b):
++    """Multiplica dois números."""
++    return a * b
+diff --git a/test_calc.py b/test_calc.py
+index 78312e6..3200729 100644
+--- a/test_calc.py
++++ b/test_calc.py
+@@ -2,7 +2,7 @@
+ 
+ import unittest
+ 
+-from calc import add
++from calc import add, multiply
+ 
+ 
+ class TestCalc(unittest.TestCase):
+@@ -16,3 +16,9 @@ class TestCalc(unittest.TestCase):
+ 
+ if __name__ == "__main__":
+     unittest.main()
++
++
++class TestMultiply(unittest.TestCase):
++    def test_multiply(self):
++        self.assertEqual(multiply(2, 3), 6)
++        self.assertEqual(multiply(-2, 3), -6)

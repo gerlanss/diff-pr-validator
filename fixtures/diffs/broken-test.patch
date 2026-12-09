@@ -1,0 +1,10 @@
+diff --git a/calc.py b/calc.py
+index 638dd84..2204e12 100644
+--- a/calc.py
++++ b/calc.py
+@@ -3,4 +3,4 @@
+ 
+ def add(a, b):
+     """Soma dois números."""
+-    return a + b
++    return a - b
